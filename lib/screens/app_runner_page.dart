@@ -18,12 +18,14 @@ class AppRunnerPage extends StatefulWidget {
   final ChappyPackage app;
   final PackageRepository repository;
   final LogStore logs;
+  final bool openRecorderSettings;
 
   const AppRunnerPage({
     super.key,
     required this.app,
     required this.repository,
     required this.logs,
+    this.openRecorderSettings = false,
   });
 
   @override
@@ -36,6 +38,7 @@ class _AppRunnerPageState extends State<AppRunnerPage> with WidgetsBindingObserv
   static const MethodChannel _handoffChannel =
       MethodChannel('dev.chappy.player/text_handoff');
   bool _handoffPending = false;
+  bool _recorderSettingsOpened = false;
   bool _mediaPermissionPending = false;
   bool _nativeCapabilityPromptPending = false;
   final Set<String> _approvedNativeCapabilities = <String>{};
@@ -68,6 +71,17 @@ class _AppRunnerPageState extends State<AppRunnerPage> with WidgetsBindingObserv
   int _loadProgress = 0;
   late final StorageService _storage = StorageService(widget.repository.dataRoot);
   late final Stopwatch _startTime;
+
+  Future<void> _showRecorderSettings(WebViewController controller) async {
+    try {
+      await controller.runJavaScript(
+          '(function(){var b=document.getElementById("toggleSmartSettings");'
+          'var p=document.getElementById("smartSettingsPanel");'
+          'if(b&&p){if(p.hidden)b.click();b.scrollIntoView({block:"start"});}})();');
+    } catch (_) {
+      // Older Recorder packages can still expose their existing settings manually.
+    }
+  }
 
   @override
   void initState() {
@@ -1173,6 +1187,12 @@ class _AppRunnerPageState extends State<AppRunnerPage> with WidgetsBindingObserv
             unawaited(widget.logs.add(widget.app.id, 'info', 'performance',
                 'First page loaded in ${_startTime.elapsedMilliseconds} ms'));
             unawaited(_checkBridgeHealth(controller));
+            if (widget.openRecorderSettings && !_recorderSettingsOpened &&
+                widget.app.id == 'local.chappy.recorder') {
+              _recorderSettingsOpened = true;
+              // Fixed UI navigation only; never click a capture control.
+              unawaited(_showRecorderSettings(controller));
+            }
           }
         },
       ));
