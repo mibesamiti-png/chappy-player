@@ -86,9 +86,9 @@ class _AppRunnerPageState extends State<AppRunnerPage> with WidgetsBindingObserv
   Future<void> _showRecorderSettings(WebViewController controller) async {
     try {
       await controller.runJavaScript(
-          '(function(){var b=document.getElementById("toggleSmartSettings");'
-          'var p=document.getElementById("smartSettingsPanel");'
-          'if(b&&p){if(p.hidden)b.click();b.scrollIntoView({block:"start"});}})();');
+          '(function(){var b=document.getElementById("lensBack");'
+          'if(b){var card=b.closest("section");'
+          '(card||b).scrollIntoView({block:"start"});}})();');
     } catch (_) {
       // Older Recorder packages can still expose their existing settings manually.
     }
