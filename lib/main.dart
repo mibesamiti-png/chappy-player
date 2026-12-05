@@ -147,7 +147,9 @@ class _HomePageState extends State<HomePage> {
       final destination =
           await _recorderWidgetChannel.invokeMethod<String>('takeDestination');
       if (destination != 'open' && destination != 'settings' &&
-          destination != 'screenOff') return;
+          destination != 'screenOff') {
+        return;
+      }
       // Never close an existing app, confirmation or recording session.
       if (!mounted || busy || ModalRoute.of(context)?.isCurrent != true) return;
       final matches = widget.repository.apps.where(
