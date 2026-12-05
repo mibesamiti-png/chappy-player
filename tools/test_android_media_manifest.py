@@ -216,4 +216,15 @@ with tempfile.TemporaryDirectory(prefix="chappy_media_manifest_") as root_name:
         assert len(features) == 1
         assert features[0].get(ANDROID + "required") == "false"
 
+# Gear opens the existing basic camera settings, without initiating capture.
+runner = (PROJECT / "lib/screens/app_runner_page.dart").read_text(encoding="utf-8")
+gear_navigation = runner.split("Future<void> _showRecorderSettings(", 1)[1].split("@override", 1)[0]
+assert 'getElementById("lensBack")' in gear_navigation
+assert 'closest("section")' in gear_navigation
+assert "scrollIntoView" in gear_navigation
+assert ".click()" not in gear_navigation
+recorder_html = (PROJECT / "sample_apps/video_recorder/index.html").read_text(encoding="utf-8")
+for control in ("lensBack", "lensFront", "videoQuality", "videoStorage", "videoAudio"):
+    assert f'id="{control}"' in recorder_html
+
 print("Android media manifest permission patch smoke test passed")
