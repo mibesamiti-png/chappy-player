@@ -4,7 +4,7 @@ Scope: Android home screen, nominal 2×1, two actions: 設定 / 録画画面. Th
 
 - Fixed installed mini-app ID local.chappy.recorder; missing app is reported without auto-install.
 - Immutable activity PendingIntents; receiver has no camera or recording service call.
-- Settings action opens the existing smart recording settings on compatible Recorder versions. Older versions retain normal visible settings.
+- Settings action opens the existing basic camera settings card (camera direction, quality, save destination, microphone audio). The smart recording settings remain available below.
 - Existing active routes are not closed or replaced; if another mini-app or dialog is open, navigation may require returning to the Player home first. No interference with active recording.
 - Existing camera/quality/motion/privacy/storage/notification behavior is unchanged. No extra Android permission.
 - Generated Android resources and manifest registration go through tools/patch_android.py, consistent with the project build pipeline.
@@ -21,3 +21,6 @@ R1 original Quick CI passed (47552860953); compatibility build 47552860764 faile
 ## R1 artwork and visible recording option
 User-selected image artwork for either button via Android's document picker, no storage permission. Up to 2 MiB encoded input, max 8192px each dimension, decode sampled and resize to 64px longest side, store a small PNG in per-widget private preferences. Fixed text and separate camera mark remain visible; artwork cannot alter action or labels. Cancel and per-instance deletion retain the previous semantics.
 A per-widget selector chooses whether opening Recorder displays its regular screen or scrolls to its existing screen-off option. It does not start recording, change recording permissions, or click the button; the user chooses the existing visible control. Existing notification and stop behavior unchanged. Image picker lifecycle, launcher sizing, and physical camera behavior require device validation.
+
+## Basic settings navigation (2026-12-06)
+The gear action now scrolls to the existing card containing front/back camera, 720p/1080p, private/gallery destination and microphone audio. All controls remain the mini-app's existing controls; no duplicate settings or capture entry point was added. These four fields are page-local in the existing mini-app, so reopening a new runner still resets them to the mini-app defaults; this change does not claim durable camera preferences. Previous head 2e202be passed Quick CI 47554301851 and Android compatibility build 47554301880. New head requires CI and physical-device navigation checks.
