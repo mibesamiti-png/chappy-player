@@ -227,4 +227,23 @@ recorder_html = (PROJECT / "sample_apps/video_recorder/index.html").read_text(en
 for control in ("lensBack", "lensFront", "videoQuality", "videoStorage", "videoAudio"):
     assert f'id="{control}"' in recorder_html
 
+# Pin flow is a first-party foreground action, not a mini-app bridge.
+host = (PROJECT / "tools/android/MainActivity.kt").read_text(encoding="utf-8")
+pin = host.split("private fun recorderWidgetPinStatus(", 1)[1].split(
+    "private fun captureRecorderWidgetIntent(", 1)[0]
+assert "manager.installedProviders.any" in pin
+assert "manager.getAppWidgetIds(provider).size" in pin
+assert "Build.VERSION_CODES.O" in pin
+assert "manager.isRequestPinAppWidgetSupported" in pin
+assert "!micActivityVisible" in pin
+assert "manager.requestPinAppWidget(provider, null, null)" in pin
+assert pin.index("!micActivityVisible") < pin.index("manager.requestPinAppWidget(")
+assert "startService(" not in pin and "startForegroundService(" not in pin
+assert "nativeVideo" not in pin
+home = (PROJECT / "lib/main.dart").read_text(encoding="utf-8")
+assert "home_recorder_widget_pin" in home
+assert "_recorderWidgetPin(request: true)" in home
+assert "_recorderWidgetPin(request: false)" in home
+assert "'requested' => 'ホームアプリに追加を要求しました。" in home
+
 print("Android media manifest permission patch smoke test passed")
