@@ -48,7 +48,9 @@ with tempfile.TemporaryDirectory(prefix="chappy_media_manifest_") as root_name:
                  "ChappyMacroAccessibilityService.kt",
                  "ChappyMacroLabActivity.kt",
                  "chappy_macro_accessibility_config.xml",
-                 "chappy_macro_strings.xml"]:
+                 "chappy_macro_strings.xml",
+                 "RecorderWidgetProvider.kt", "chappy_recorder_widget.xml",
+                 "chappy_recorder_widget_info.xml"]:
         (templates / name).write_bytes(
             (PROJECT / "tools/android" / name).read_bytes()
         )
@@ -156,6 +158,56 @@ with tempfile.TemporaryDirectory(prefix="chappy_media_manifest_") as root_name:
                 if node.get(ANDROID + "name") ==
                 "dev.chappy.chappy_player.ChappyRecordingStopReceiver" and
                 node.get(ANDROID + "exported") == "false"]) == 1
+    widgets = [node for node in receivers
+               if node.get(ANDROID + "name") ==
+               "dev.chappy.chappy_player.RecorderWidgetProvider"]
+    assert len(widgets) == 1
+    assert widgets[0].get(ANDROID + "exported") == "false"
+    assert widgets[0].find("meta-data").get(ANDROID + "resource") == (
+        "@xml/chappy_recorder_widget_info"
+    )
+    assert [node.get(ANDROID + "name")
+            for node in widgets[0].findall("intent-filter/action")] == [
+        "android.appwidget.action.APPWIDGET_UPDATE"
+    ]
+    assert native_class.with_name("RecorderWidgetProvider.kt").read_bytes() == (
+        PROJECT / "tools/android/RecorderWidgetProvider.kt"
+    ).read_bytes()
+    provider = (PROJECT / "tools/android/RecorderWidgetProvider.kt").read_text()
+    assert "PendingIntent.getActivity(" in provider
+    assert "PendingIntent.FLAG_IMMUTABLE" in provider
+    assert "startService(" not in provider and "startForegroundService(" not in provider
+    for resource, kind in (("chappy_recorder_widget.xml", "layout"),
+                           ("chappy_recorder_widget_info.xml", "xml")):
+        copied = root / "android/app/src/main/res" / kind / resource
+        assert copied.read_bytes() == (PROJECT / "tools/android" / resource).read_bytes()
+        ET.parse(copied)
+    config_activities = [node for node in application.findall("activity")
+                         if node.get(ANDROID + "name") ==
+                         "dev.chappy.chappy_player.RecorderWidgetAppearanceActivity"]
+    assert len(config_activities) == 1
+    assert config_activities[0].get(ANDROID + "exported") == "true"
+    assert [node.get(ANDROID + "name")
+            for node in config_activities[0].findall("intent-filter/action")] == [
+        "android.appwidget.action.APPWIDGET_CONFIGURE"
+    ]
+    widget_info = ET.parse(root / "android/app/src/main/res/xml/chappy_recorder_widget_info.xml").getroot()
+    assert widget_info.get(ANDROID + "configure") == (
+        "dev.chappy.chappy_player.RecorderWidgetAppearanceActivity"
+    )
+    assert widget_info.get(ANDROID + "widgetFeatures") == "reconfigurable|configuration_optional"
+    widget_layout = ET.parse(root / "android/app/src/main/res/layout/chappy_recorder_widget.xml").getroot()
+    assert widget_layout.get(ANDROID + "id") == "@+id/recorder_widget_root"
+    assert [node.get(ANDROID + "text") for node in widget_layout.findall(".//TextView")] == ["設定", "録画画面"]
+    assert "manager.getAppWidgetInfo(id)?.provider != ownProvider" in provider
+    assert "RecorderWidgetAppearance.remove(context, ids)" in provider
+    assert "setImageViewBitmap" in provider
+    assert "Intent.ACTION_OPEN_DOCUMENT" in provider
+    assert "2 * 1024 * 1024" in provider
+    assert "ACTION_SCREEN_OFF" in provider
+    assert any(node.get(ANDROID + "id") == "@+id/recorder_widget_fixed_camera"
+               for node in widget_layout.findall(".//ImageView"))
+    assert "setTextViewText(" not in provider
     for name in ["android.hardware.camera.any", "android.hardware.microphone"]:
         features = [
             feature for feature in parsed.findall("uses-feature")
@@ -163,5 +215,35 @@ with tempfile.TemporaryDirectory(prefix="chappy_media_manifest_") as root_name:
         ]
         assert len(features) == 1
         assert features[0].get(ANDROID + "required") == "false"
+
+# Gear opens the existing basic camera settings, without initiating capture.
+runner = (PROJECT / "lib/screens/app_runner_page.dart").read_text(encoding="utf-8")
+gear_navigation = runner.split("Future<void> _showRecorderSettings(", 1)[1].split("@override", 1)[0]
+assert 'getElementById("lensBack")' in gear_navigation
+assert 'closest("section")' in gear_navigation
+assert "scrollIntoView" in gear_navigation
+assert ".click()" not in gear_navigation
+recorder_html = (PROJECT / "sample_apps/video_recorder/index.html").read_text(encoding="utf-8")
+for control in ("lensBack", "lensFront", "videoQuality", "videoStorage", "videoAudio"):
+    assert f'id="{control}"' in recorder_html
+
+# Pin flow is a first-party foreground action, not a mini-app bridge.
+host = (PROJECT / "tools/android/MainActivity.kt").read_text(encoding="utf-8")
+pin = host.split("private fun recorderWidgetPinStatus(", 1)[1].split(
+    "private fun captureRecorderWidgetIntent(", 1)[0]
+assert "manager.installedProviders.any" in pin
+assert "manager.getAppWidgetIds(provider).size" in pin
+assert "Build.VERSION_CODES.O" in pin
+assert "manager.isRequestPinAppWidgetSupported" in pin
+assert "!micActivityVisible" in pin
+assert "manager.requestPinAppWidget(provider, null, null)" in pin
+assert pin.index("!micActivityVisible") < pin.index("manager.requestPinAppWidget(")
+assert "startService(" not in pin and "startForegroundService(" not in pin
+assert "nativeVideo" not in pin
+home = (PROJECT / "lib/main.dart").read_text(encoding="utf-8")
+assert "home_recorder_widget_pin" in home
+assert "_recorderWidgetPin(request: true)" in home
+assert "_recorderWidgetPin(request: false)" in home
+assert "'requested' => 'ホームアプリに追加を要求しました。" in home
 
 print("Android media manifest permission patch smoke test passed")

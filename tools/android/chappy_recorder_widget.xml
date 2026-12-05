@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/recorder_widget_root"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:gravity="center" android:padding="2dp"
+    android:background="#263238">
+    <LinearLayout android:id="@+id/recorder_widget_settings" android:layout_width="0dp"
+        android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical"
+        android:gravity="center" android:contentDescription="Chappy Recorder の録画設定">
+        <ImageView android:id="@+id/recorder_widget_settings_art" android:layout_width="22dp"
+            android:layout_height="22dp" android:scaleType="fitCenter"
+            android:src="@android:drawable/ic_menu_preferences" android:importantForAccessibility="no" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="設定" android:textSize="12sp" android:textColor="#FFFFFF" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/recorder_widget_open" android:layout_width="0dp"
+        android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical"
+        android:gravity="center" android:contentDescription="Chappy Recorder の録画画面を開く">
+        <LinearLayout android:layout_width="wrap_content" android:layout_height="22dp"
+            android:orientation="horizontal" android:gravity="center">
+            <ImageView android:id="@+id/recorder_widget_open_art" android:layout_width="22dp"
+                android:layout_height="22dp" android:scaleType="fitCenter"
+                android:src="@android:drawable/ic_menu_camera" android:importantForAccessibility="no" />
+            <ImageView android:id="@+id/recorder_widget_fixed_camera" android:layout_width="16dp"
+                android:layout_height="16dp" android:src="@android:drawable/ic_menu_camera"
+                android:contentDescription="カメラ録画" />
+        </LinearLayout>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="録画画面" android:textSize="12sp" android:textColor="#FFFFFF" />
+    </LinearLayout>
+</LinearLayout>
