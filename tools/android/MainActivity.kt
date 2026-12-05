@@ -58,6 +58,8 @@ class MainActivity : FlutterActivity() {
     private var mediaPermissionCallback: MethodChannel.Result? = null
     private var mediaRequestedPermissions: List<String> = emptyList()
     private var incomingChannel: MethodChannel? = null
+    private var recorderWidgetChannel: MethodChannel? = null
+    private var pendingRecorderDestination: String? = null
     private var mediaControlChannel: MethodChannel? = null
     private var pendingExternalUri: Uri? = null
 
@@ -65,6 +67,7 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         nativeVideo.onCreate()
         captureExternalIntent(intent)
+        captureRecorderWidgetIntent(intent)
     }
 
     override fun onResume() {
@@ -122,6 +125,14 @@ class MainActivity : FlutterActivity() {
         setIntent(intent)
         captureExternalIntent(intent)
         incomingChannel?.invokeMethod("incomingChappyAvailable", null)
+        captureRecorderWidgetIntent(intent)
+    }
+
+    private fun captureRecorderWidgetIntent(intent: Intent?) {
+        val destination = RecorderWidgetProvider.destination(intent) ?: return
+        // Navigation only. A third-party intent cannot start any capture.
+        pendingRecorderDestination = destination
+        recorderWidgetChannel?.invokeMethod("recorderDestinationAvailable", null)
     }
 
     @Suppress("DEPRECATION")
@@ -219,6 +230,17 @@ class MainActivity : FlutterActivity() {
                             }
                         }.start()
                     }
+                }
+            }
+        }
+        recorderWidgetChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger,
+            "dev.chappy.player/recorder_widget").also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                if (call.method != "takeDestination") result.notImplemented()
+                else {
+                    val destination = pendingRecorderDestination
+                    pendingRecorderDestination = null
+                    result.success(destination)
                 }
             }
         }
