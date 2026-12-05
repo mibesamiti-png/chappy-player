@@ -198,10 +198,15 @@ with tempfile.TemporaryDirectory(prefix="chappy_media_manifest_") as root_name:
     assert widget_info.get(ANDROID + "widgetFeatures") == "reconfigurable|configuration_optional"
     widget_layout = ET.parse(root / "android/app/src/main/res/layout/chappy_recorder_widget.xml").getroot()
     assert widget_layout.get(ANDROID + "id") == "@+id/recorder_widget_root"
-    assert [node.get(ANDROID + "text") for node in widget_layout.findall("TextView")] == ["設定", "録画画面"]
+    assert [node.get(ANDROID + "text") for node in widget_layout.findall(".//TextView")] == ["設定", "録画画面"]
     assert "manager.getAppWidgetInfo(id)?.provider != ownProvider" in provider
     assert "RecorderWidgetAppearance.remove(context, ids)" in provider
-    assert "setTextViewCompoundDrawables" in provider
+    assert "setImageViewBitmap" in provider
+    assert "Intent.ACTION_OPEN_DOCUMENT" in provider
+    assert "2 * 1024 * 1024" in provider
+    assert "ACTION_SCREEN_OFF" in provider
+    assert any(node.get(ANDROID + "id") == "@+id/recorder_widget_fixed_camera"
+               for node in widget_layout.findall(".//ImageView"))
     assert "setTextViewText(" not in provider
     for name in ["android.hardware.camera.any", "android.hardware.microphone"]:
         features = [
