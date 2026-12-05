@@ -19,6 +19,7 @@ class AppRunnerPage extends StatefulWidget {
   final PackageRepository repository;
   final LogStore logs;
   final bool openRecorderSettings;
+  final bool openRecorderScreenOffOption;
 
   const AppRunnerPage({
     super.key,
@@ -26,6 +27,7 @@ class AppRunnerPage extends StatefulWidget {
     required this.repository,
     required this.logs,
     this.openRecorderSettings = false,
+    this.openRecorderScreenOffOption = false,
   });
 
   @override
@@ -71,6 +73,15 @@ class _AppRunnerPageState extends State<AppRunnerPage> with WidgetsBindingObserv
   int _loadProgress = 0;
   late final StorageService _storage = StorageService(widget.repository.dataRoot);
   late final Stopwatch _startTime;
+
+  Future<void> _showScreenOffOption(WebViewController controller) async {
+    try {
+      // Scroll to the clearly labeled existing control; never activate it.
+      await controller.runJavaScript(
+          '(function(){var b=document.getElementById("recordScreenOff");'
+          'if(b)b.scrollIntoView({block:"center"});})();');
+    } catch (_) {}
+  }
 
   Future<void> _showRecorderSettings(WebViewController controller) async {
     try {
@@ -1187,11 +1198,16 @@ class _AppRunnerPageState extends State<AppRunnerPage> with WidgetsBindingObserv
             unawaited(widget.logs.add(widget.app.id, 'info', 'performance',
                 'First page loaded in ${_startTime.elapsedMilliseconds} ms'));
             unawaited(_checkBridgeHealth(controller));
-            if (widget.openRecorderSettings && !_recorderSettingsOpened &&
+            if ((widget.openRecorderSettings || widget.openRecorderScreenOffOption) &&
+                !_recorderSettingsOpened &&
                 widget.app.id == 'local.chappy.recorder') {
               _recorderSettingsOpened = true;
               // Fixed UI navigation only; never click a capture control.
-              unawaited(_showRecorderSettings(controller));
+              if (widget.openRecorderScreenOffOption) {
+                unawaited(_showScreenOffOption(controller));
+              } else {
+                unawaited(_showRecorderSettings(controller));
+              }
             }
           }
         },
