@@ -182,6 +182,27 @@ with tempfile.TemporaryDirectory(prefix="chappy_media_manifest_") as root_name:
         copied = root / "android/app/src/main/res" / kind / resource
         assert copied.read_bytes() == (PROJECT / "tools/android" / resource).read_bytes()
         ET.parse(copied)
+    config_activities = [node for node in application.findall("activity")
+                         if node.get(ANDROID + "name") ==
+                         "dev.chappy.chappy_player.RecorderWidgetAppearanceActivity"]
+    assert len(config_activities) == 1
+    assert config_activities[0].get(ANDROID + "exported") == "true"
+    assert [node.get(ANDROID + "name")
+            for node in config_activities[0].findall("intent-filter/action")] == [
+        "android.appwidget.action.APPWIDGET_CONFIGURE"
+    ]
+    widget_info = ET.parse(root / "android/app/src/main/res/xml/chappy_recorder_widget_info.xml").getroot()
+    assert widget_info.get(ANDROID + "configure") == (
+        "dev.chappy.chappy_player.RecorderWidgetAppearanceActivity"
+    )
+    assert widget_info.get(ANDROID + "widgetFeatures") == "reconfigurable|configuration_optional"
+    widget_layout = ET.parse(root / "android/app/src/main/res/layout/chappy_recorder_widget.xml").getroot()
+    assert widget_layout.get(ANDROID + "id") == "@+id/recorder_widget_root"
+    assert [node.get(ANDROID + "text") for node in widget_layout.findall("TextView")] == ["設定", "録画画面"]
+    assert "manager.getAppWidgetInfo(id)?.provider != ownProvider" in provider
+    assert "RecorderWidgetAppearance.remove(context, ids)" in provider
+    assert "setTextViewCompoundDrawables" in provider
+    assert "setTextViewText(" not in provider
     for name in ["android.hardware.camera.any", "android.hardware.microphone"]:
         features = [
             feature for feature in parsed.findall("uses-feature")
