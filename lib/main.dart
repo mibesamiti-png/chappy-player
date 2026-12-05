@@ -108,6 +108,9 @@ class _HomePageState extends State<HomePage> {
   bool _externalQueued = false;
   static const MethodChannel _externalChannel =
       MethodChannel('dev.chappy.player/external_chappy');
+  static const MethodChannel _recorderWidgetChannel =
+      MethodChannel('dev.chappy.player/recorder_widget');
+  bool _recorderWidgetOpening = false;
   static const MethodChannel _macroLabChannel =
       MethodChannel('dev.chappy.player/macro_lab');
 
@@ -119,15 +122,53 @@ class _HomePageState extends State<HomePage> {
         _signalExternalImport();
       }
     });
+    _recorderWidgetChannel.setMethodCallHandler((call) async {
+      if (call.method == 'recorderDestinationAvailable') {
+        unawaited(_openRecorderFromWidget());
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _signalExternalImport();
+      unawaited(_openRecorderFromWidget());
     });
   }
 
   @override
   void dispose() {
     _externalChannel.setMethodCallHandler(null);
+    _recorderWidgetChannel.setMethodCallHandler(null);
     super.dispose();
+  }
+
+  Future<void> _openRecorderFromWidget() async {
+    if (!mounted || _recorderWidgetOpening) return;
+    _recorderWidgetOpening = true;
+    try {
+      final destination =
+          await _recorderWidgetChannel.invokeMethod<String>('takeDestination');
+      if (destination != 'open' && destination != 'settings') return;
+      // Never close an existing app, confirmation or recording session.
+      if (!mounted || busy || ModalRoute.of(context)?.isCurrent != true) return;
+      final matches = widget.repository.apps.where(
+          (app) => app.id == 'local.chappy.recorder');
+      if (matches.isEmpty) {
+        _notify('Chappy Recorderを公開ライブラリから追加してください。');
+        return;
+      }
+      final app = matches.first;
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => AppRunnerPage(
+          app: app, repository: widget.repository, logs: widget.logs,
+          openRecorderSettings: destination == 'settings',
+        ),
+      ));
+    } on MissingPluginException {
+      // Non-Android builds and widget tests do not register this channel.
+    } catch (error) {
+      if (mounted) _notify('録画画面を開けませんでした: $error');
+    } finally {
+      _recorderWidgetOpening = false;
+    }
   }
 
   void _signalExternalImport() {
