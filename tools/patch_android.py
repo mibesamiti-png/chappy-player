@@ -148,6 +148,21 @@ install_intent_filter('android.intent.action.VIEW', chappy_mimes, 'content')
 install_intent_filter('android.intent.action.SEND', chappy_mimes)
 print('Enabled user-invoked .chappy file open/share intent filters')
 
+# Recorder launcher widget: navigation only; never starts camera capture.
+widget_name = 'dev.chappy.chappy_player.RecorderWidgetProvider'
+if not any(el.get(permission) == widget_name for el in application.findall('receiver')):
+    widget_receiver = ET.SubElement(application, 'receiver', {
+        permission: widget_name,
+        '{%s}exported' % android_ns: 'false',
+        '{%s}label' % android_ns: 'Chappy Recorder',
+    })
+    widget_filter = ET.SubElement(widget_receiver, 'intent-filter')
+    ET.SubElement(widget_filter, 'action', {permission: 'android.appwidget.action.APPWIDGET_UPDATE'})
+    ET.SubElement(widget_receiver, 'meta-data', {
+        permission: 'android.appwidget.provider',
+        '{%s}resource' % android_ns: '@xml/chappy_recorder_widget_info',
+    })
+
 # Future releases should replace localhost cleartext with an HTTPS asset loader.
 ET.indent(root, space='    ')
 manifest.write_text('<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(root, encoding='unicode'), encoding='utf-8')
@@ -270,3 +285,14 @@ for source_name, destination in (
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_bytes(source.read_bytes())
 print('Installed opt-in, self-app-only Macro Lab R1 accessibility fixture')
+
+# Copy Recorder widget templates into the generated Android runner.
+native_target.with_name('RecorderWidgetProvider.kt').write_bytes(
+    Path('tools/android/RecorderWidgetProvider.kt').read_bytes())
+for resource_name, resource_type in (
+    ('chappy_recorder_widget.xml', 'layout'),
+    ('chappy_recorder_widget_info.xml', 'xml'),
+):
+    destination = Path('android/app/src/main/res') / resource_type / resource_name
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_bytes((Path('tools/android') / resource_name).read_bytes())
