@@ -48,7 +48,9 @@ with tempfile.TemporaryDirectory(prefix="chappy_media_manifest_") as root_name:
                  "ChappyMacroAccessibilityService.kt",
                  "ChappyMacroLabActivity.kt",
                  "chappy_macro_accessibility_config.xml",
-                 "chappy_macro_strings.xml"]:
+                 "chappy_macro_strings.xml",
+                 "RecorderWidgetProvider.kt", "chappy_recorder_widget.xml",
+                 "chappy_recorder_widget_info.xml"]:
         (templates / name).write_bytes(
             (PROJECT / "tools/android" / name).read_bytes()
         )
@@ -156,6 +158,30 @@ with tempfile.TemporaryDirectory(prefix="chappy_media_manifest_") as root_name:
                 if node.get(ANDROID + "name") ==
                 "dev.chappy.chappy_player.ChappyRecordingStopReceiver" and
                 node.get(ANDROID + "exported") == "false"]) == 1
+    widgets = [node for node in receivers
+               if node.get(ANDROID + "name") ==
+               "dev.chappy.chappy_player.RecorderWidgetProvider"]
+    assert len(widgets) == 1
+    assert widgets[0].get(ANDROID + "exported") == "false"
+    assert widgets[0].find("meta-data").get(ANDROID + "resource") == (
+        "@xml/chappy_recorder_widget_info"
+    )
+    assert [node.get(ANDROID + "name")
+            for node in widgets[0].findall("intent-filter/action")] == [
+        "android.appwidget.action.APPWIDGET_UPDATE"
+    ]
+    assert native_class.with_name("RecorderWidgetProvider.kt").read_bytes() == (
+        PROJECT / "tools/android/RecorderWidgetProvider.kt"
+    ).read_bytes()
+    provider = (PROJECT / "tools/android/RecorderWidgetProvider.kt").read_text()
+    assert "PendingIntent.getActivity(" in provider
+    assert "PendingIntent.FLAG_IMMUTABLE" in provider
+    assert "startService(" not in provider and "startForegroundService(" not in provider
+    for resource, kind in (("chappy_recorder_widget.xml", "layout"),
+                           ("chappy_recorder_widget_info.xml", "xml")):
+        copied = root / "android/app/src/main/res" / kind / resource
+        assert copied.read_bytes() == (PROJECT / "tools/android" / resource).read_bytes()
+        ET.parse(copied)
     for name in ["android.hardware.camera.any", "android.hardware.microphone"]:
         features = [
             feature for feature in parsed.findall("uses-feature")
