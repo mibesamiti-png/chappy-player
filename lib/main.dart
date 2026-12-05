@@ -146,7 +146,8 @@ class _HomePageState extends State<HomePage> {
     try {
       final destination =
           await _recorderWidgetChannel.invokeMethod<String>('takeDestination');
-      if (destination != 'open' && destination != 'settings') return;
+      if (destination != 'open' && destination != 'settings' &&
+          destination != 'screenOff') return;
       // Never close an existing app, confirmation or recording session.
       if (!mounted || busy || ModalRoute.of(context)?.isCurrent != true) return;
       final matches = widget.repository.apps.where(
@@ -160,6 +161,7 @@ class _HomePageState extends State<HomePage> {
         builder: (_) => AppRunnerPage(
           app: app, repository: widget.repository, logs: widget.logs,
           openRecorderSettings: destination == 'settings',
+          openRecorderScreenOffOption: destination == 'screenOff',
         ),
       ));
     } on MissingPluginException {
