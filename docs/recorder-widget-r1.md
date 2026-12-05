@@ -11,3 +11,9 @@ Scope: Android home screen, nominal 2×1, two actions: 設定 / 録画画面. Th
 - APK host update required; mini-app-only update is insufficient. No signed release or catalog promotion in R1.
 
 Acceptance: manifest idempotence / resources copied / non-exported receiver, Flutter analyze and test, Android compatibility build; on physical device test add/remove widget, both actions from cold and warm start, missing recorder, other active app, no capture before explicit in-app action, existing recording controls and notification unchanged. R1 does not claim physical QA or signed release.
+
+## R1 appearance customization (2026-12-06)
+
+Each widget instance stores its own appearance in private preferences, separate from recording settings. Two settings-icon choices (settings/tools), two capture-icon choices (camera/video camera), four dark backgrounds, live preview, save/cancel. Labels, accessibility descriptions and navigation actions remain fixed. Arbitrary image import and music-player disguise are outside scope. Android 12+ compatible launchers can reconfigure via long-press; older launchers generally show configuration on addition. Default appearance remains available. Deleting a widget clears that instance's preferences. No changes to camera, permissions, or recording flow.
+
+R1 original Quick CI passed (47552860953); compatibility build 47552860764 failed resolving Gradle dependencies from the network before compilation, not proof of a source failure or success. Recheck latest head. QA: add two widgets, choose different appearances, cancel edits, save/reconfigure, reboot, remove one without changing the other, verify fixed labels/accessibility/navigation, and confirm existing capture behavior. Device checks pending.
