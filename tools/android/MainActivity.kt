@@ -1,6 +1,8 @@
 package dev.chappy.chappy_player
 
 import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.Manifest
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -128,6 +130,36 @@ class MainActivity : FlutterActivity() {
         captureRecorderWidgetIntent(intent)
     }
 
+    // Native, user-invoked launcher UI only. Never exposes camera access.
+    private fun recorderWidgetPinStatus(request: Boolean): Map<String, Any> {
+        val manager = AppWidgetManager.getInstance(this)
+        val provider = ComponentName(this, RecorderWidgetProvider::class.java)
+        val registered = manager.installedProviders.any { it.provider == provider }
+        val count = manager.getAppWidgetIds(provider).size
+        val supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            manager.isRequestPinAppWidgetSupported
+        val status = when {
+            !registered -> "not_registered"
+            !supported -> "unsupported"
+            !request -> "ready"
+            !micActivityVisible -> "not_foreground"
+            else -> try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                    manager.requestPinAppWidget(provider, null, null)) {
+                    "requested"
+                } else "rejected"
+            } catch (_: IllegalStateException) {
+                "not_foreground"
+            } catch (_: SecurityException) {
+                "rejected"
+            } catch (_: IllegalArgumentException) {
+                "rejected"
+            }
+        }
+        return mapOf("status" to status, "registered" to registered,
+            "supported" to supported, "count" to count)
+    }
+
     private fun captureRecorderWidgetIntent(intent: Intent?) {
         val destination = RecorderWidgetProvider.destination(intent) ?: return
         // Navigation only. A third-party intent cannot start any capture.
@@ -236,11 +268,18 @@ class MainActivity : FlutterActivity() {
         recorderWidgetChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger,
             "dev.chappy.player/recorder_widget").also { channel ->
             channel.setMethodCallHandler { call, result ->
-                if (call.method != "takeDestination") result.notImplemented()
-                else {
-                    val destination = pendingRecorderDestination
-                    pendingRecorderDestination = null
-                    result.success(destination)
+                when (call.method) {
+                    "takeDestination" -> {
+                        val destination = pendingRecorderDestination
+                        pendingRecorderDestination = null
+                        result.success(destination)
+                    }
+                    "pinStatus", "requestPin" -> try {
+                        result.success(recorderWidgetPinStatus(call.method == "requestPin"))
+                    } catch (_: Exception) {
+                        result.error("WIDGET_PIN_UNAVAILABLE", "ウィジェットの状態を取得できません", null)
+                    }
+                    else -> result.notImplemented()
                 }
             }
         }
