@@ -163,6 +163,19 @@ if not any(el.get(permission) == widget_name for el in application.findall('rece
         '{%s}resource' % android_ns: '@xml/chappy_recorder_widget_info',
     })
 
+# Launcher-visible configuration activity: appearance only, no camera access.
+widget_config_name = 'dev.chappy.chappy_player.RecorderWidgetAppearanceActivity'
+if not any(el.get(permission) == widget_config_name for el in application.findall('activity')):
+    widget_config = ET.SubElement(application, 'activity', {
+        permission: widget_config_name,
+        '{%s}exported' % android_ns: 'true',
+        '{%s}label' % android_ns: 'Chappy Recorder 外観設定',
+    })
+    config_filter = ET.SubElement(widget_config, 'intent-filter')
+    ET.SubElement(config_filter, 'action', {
+        permission: 'android.appwidget.action.APPWIDGET_CONFIGURE',
+    })
+
 # Future releases should replace localhost cleartext with an HTTPS asset loader.
 ET.indent(root, space='    ')
 manifest.write_text('<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(root, encoding='unicode'), encoding='utf-8')
