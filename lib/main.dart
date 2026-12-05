@@ -111,6 +111,7 @@ class _HomePageState extends State<HomePage> {
   static const MethodChannel _recorderWidgetChannel =
       MethodChannel('dev.chappy.player/recorder_widget');
   bool _recorderWidgetOpening = false;
+  bool _recorderPinBusy = false;
   static const MethodChannel _macroLabChannel =
       MethodChannel('dev.chappy.player/macro_lab');
 
@@ -237,6 +238,53 @@ class _HomePageState extends State<HomePage> {
         ],
       ),
     ) ?? false;
+  }
+
+  Future<void> _recorderWidgetPin({required bool request}) async {
+    if (_recorderPinBusy || !mounted) return;
+    if (request && !widget.repository.apps.any(
+        (app) => app.id == 'local.chappy.recorder')) {
+      _notify('先にChappy Recorderを公開ライブラリから追加してください。');
+      return;
+    }
+    setState(() => _recorderPinBusy = true);
+    try {
+      final report = await _recorderWidgetChannel.invokeMapMethod<String, dynamic>(
+          request ? 'requestPin' : 'pinStatus');
+      if (!mounted) return;
+      final status = report?['status'];
+      final message = switch (status) {
+        'requested' => 'ホームアプリに追加を要求しました。確認画面で追加してください。',
+        'ready' => 'ウィジェット登録・直接追加に対応しています。',
+        'not_registered' => 'Androidがウィジェットを認識していません。',
+        'unsupported' => '現在のホームアプリは直接追加に対応していません。',
+        'not_foreground' => 'Chappy Playerを表示した状態で再試行してください。',
+        'rejected' => 'ホームアプリが追加要求を受け付けませんでした。',
+        _ => 'ウィジェットの状態を取得できませんでした。',
+      };
+      final count = report?['count'];
+      final registered = report?['registered'] == true ? '認識済み' : '未認識';
+      final supported = report?['supported'] == true ? '対応' : '非対応';
+      if (status == 'requested') {
+        _notify(message);
+      } else {
+        await showDialog<void>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            title: const Text('Chappy Recorder ウィジェット'),
+            content: Text('$message\n\nAndroid登録: $registered\n直接追加: $supported\n配置数: ${count ?? "不明"}'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialog),
+                  child: const Text('閉じる')),
+            ],
+          ),
+        );
+      }
+    } catch (error) {
+      _notify('ウィジェット追加機能を利用できません: $error');
+    } finally {
+      if (mounted) setState(() => _recorderPinBusy = false);
+    }
   }
 
   Future<void> _openMacroLab() async {
@@ -520,6 +568,20 @@ class _HomePageState extends State<HomePage> {
           title: const Text('Chappy Macro Lab（R1実験）'),
           subtitle: const Text('Androidユーザー補助で自作画面だけを操作・緊急停止'),
           onTap: busy ? null : () => unawaited(_openMacroLab()),
+        )),
+        Card(child: ListTile(
+          key: const Key('home_recorder_widget_pin'),
+          leading: const Icon(Icons.widgets_outlined),
+          title: const Text('Chappy Recorder ウィジェット'),
+          subtitle: const Text('ホーム画面にウィジェットを追加'),
+          onTap: busy || _recorderPinBusy ? null :
+              () => unawaited(_recorderWidgetPin(request: true)),
+          trailing: IconButton(
+            tooltip: 'ウィジェット登録・対応状況を確認',
+            onPressed: busy || _recorderPinBusy ? null :
+                () => unawaited(_recorderWidgetPin(request: false)),
+            icon: const Icon(Icons.info_outline),
+          ),
         )),
         if (apps.isEmpty) Card(child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 32),
